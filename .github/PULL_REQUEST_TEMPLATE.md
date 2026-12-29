@@ -9,7 +9,7 @@
 ## How you tested it, and what you did not test
 
 
-- [ ] Every commit is signed off with `git commit -s`, and no AI tool is named as an author
+- [ ] Every commit is signed off with `git commit -s`
 - [ ] No rule was changed to pass a held-out case
 - [ ] No case holds a real secret, name or private path
 - [ ] `python3 -m unittest` passes
