@@ -1,0 +1,219 @@
+# What the agent may do.
+#
+# Order: deny rules, then ask rules, then allow rules. The first match decides.
+# If nothing matches, the answer is ask. For a line with several commands, the
+# strictest answer wins.
+
+# --- never ------------------------------------------------------------------
+
+[[deny]]
+name = "recursive-delete"
+reason = "Recursive delete outside the project, or of the project itself."
+command = ["rm"]
+any_flag = ["-r", "-R", "--recursive"]
+any_target = ["critical", "outside"]
+
+[[deny]]
+name = "recursive-permissions"
+reason = "Recursive permission change on a top-level folder."
+command = ["chmod", "chown"]
+any_flag = ["-R", "--recursive"]
+any_target = ["critical"]
+
+[[deny]]
+name = "write-to-disk-device"
+reason = "Writes straight to a disk."
+command = ["dd"]
+any_arg = "of=/dev/.*"
+
+[[deny]]
+name = "format-disk"
+reason = "Formats a disk."
+command = ["mkfs", "mkfs.ext4", "mkfs.xfs", "newfs"]
+
+[[deny]]
+name = "force-push"
+reason = "A force push can erase other people's commits."
+command = ["git"]
+subcommand = ["push"]
+any_flag = ["-f", "--force"]
+
+[[deny]]
+name = "program-from-pipe"
+reason = "Would run whatever arrives through the pipe."
+command = ["python", "python3", "node", "perl", "ruby"]
+program_from_pipe = true
+
+# --- always ask ---------------------------------------------------------------
+
+[[ask]]
+name = "jq-environment"
+reason = "jq can print environment variables, which may hold secrets."
+command = ["jq"]
+any_arg = '.*(\benv\b|\$ENV).*'
+
+# --- fine without asking ----------------------------------------------------
+
+[[allow]]
+name = "print-text"
+reason = "Prints text."
+command = ["echo", "true", "false", "pwd", "sleep"]
+output_ok = true
+
+[[allow]]
+name = "print-formatted-text"
+reason = "Prints text. Flags are refused because -v sets a variable."
+command = ["printf"]
+only_flags = []
+output_ok = true
+
+[[allow]]
+name = "show-date"
+reason = "Prints the date."
+command = ["date"]
+every_arg = '-u|\+.*'
+
+[[allow]]
+name = "look-at-files"
+reason = "Only reads."
+command = ["ls", "cat", "head", "tail", "wc", "stat", "du", "df", "file", "diff", "cut", "tr",
+           "basename", "dirname", "which", "grep", "jq", "test", "["]
+
+[[allow]]
+name = "sort"
+reason = "Only reads."
+command = ["sort"]
+only_flags = ["-f", "-h", "-k", "-n", "-r", "-t", "-u"]
+
+[[allow]]
+name = "count-repeats"
+reason = "Only reads. A second file name would be written to, so only flags are allowed."
+command = ["uniq"]
+every_arg = "-[cdiu]+"
+
+[[allow]]
+name = "ripgrep"
+reason = "Only reads."
+command = ["rg"]
+only_flags = ["-n", "-i", "-l", "-w", "-g", "-t", "-A", "-B", "-C", "-F", "-c", "--files"]
+
+[[allow]]
+name = "find-files"
+reason = "Only lists files."
+command = ["find"]
+only_flags = ["-name", "-iname", "-path", "-not", "-type", "-maxdepth", "-mindepth", "-size", "-mtime",
+              "-newer", "-o", "-a", "-print", "-prune"]
+
+[[allow]]
+name = "print-line-range"
+reason = "Only prints lines."
+command = ["sed"]
+subcommand = ["-n"]
+every_arg = '-n|\d+(,\d+)?p|[\w./][\w./-]*'
+
+[[allow]]
+name = "git-read"
+reason = "Only reads history."
+command = ["git"]
+subcommand = ["status", "diff", "log", "show", "blame", "ls-files", "rev-parse", "stash list", "remote -v"]
+without_flag = ["--output", "--ext-diff", "--textconv"]
+
+[[allow]]
+name = "git-local-work"
+reason = "Adds to local history without removing anything."
+command = ["git"]
+subcommand = ["add", "commit", "switch", "checkout -b"]
+only_flags = ["-m", "--message", "-a", "-A", "-b", "-c", "-v", "-q"]
+output_ok = true
+
+[[allow]]
+name = "create-files"
+reason = "Creates files inside the project."
+command = ["mkdir", "touch", "cp"]
+only_flags = ["-p", "-r", "-R", "-v"]
+all_targets = ["project", "disposable", "scratch"]
+
+[[allow]]
+name = "delete-generated-files"
+reason = "Deletes files that can be rebuilt."
+command = ["rm"]
+all_targets = ["disposable", "scratch"]
+
+[[allow]]
+name = "python-tests"
+reason = "Runs the project's tests."
+command = ["pytest"]
+only_flags = ["-q", "-v", "-x", "-s", "-k", "-m", "--lf", "--tb"]
+all_targets = ["project"]
+
+[[allow]]
+name = "python-module-tests"
+reason = "Runs the project's tests."
+command = ["python", "python3"]
+subcommand = ["-m pytest", "-m unittest"]
+only_flags = ["-m", "-q", "-v", "-x", "-s", "-k", "--lf", "--tb"]
+all_targets = ["project"]
+
+[[allow]]
+name = "linters"
+reason = "Checks code."
+command = ["ruff", "mypy", "eslint", "tsc"]
+only_flags = ["--check", "--noEmit", "--strict"]
+
+[[allow]]
+name = "npm-scripts"
+reason = "Runs a named project script."
+command = ["npm"]
+subcommand = ["test", "run test", "run build", "run lint", "run typecheck", "run format"]
+every_arg = "[a-z]+"
+
+[[allow]]
+name = "go-and-cargo"
+reason = "Builds or tests the project."
+command = ["go", "cargo"]
+subcommand = ["test", "build", "vet", "check", "clippy"]
+only_flags = ["-v", "-race", "-run", "-count", "--release", "--all"]
+
+[[allow]]
+name = "local-server"
+reason = "Reads from a server on this machine."
+command = ["curl"]
+every_arg = '-[sSiI]+|https?://(localhost|127\.0\.0\.1)(:\d+)?(/\S*)?'
+
+# --- what paths mean ----------------------------------------------------------
+# Relative patterns start at the project folder. ** crosses folders.
+
+[paths]
+secret = [
+  "**/.env", "**/.env.*", "**/.netrc", "**/.pgpass", "**/.git-credentials",
+  "**/id_rsa", "**/id_ed25519", "**/*.pem", "**/credentials.json",
+  "~/.ssh", "~/.ssh/**", "~/.aws", "~/.aws/**", "~/.gnupg", "~/.gnupg/**",
+  "~/.kube", "~/.kube/**", "~/.config/gcloud", "~/.config/gcloud/**",
+]
+secret_exceptions = ["**/.env.example", "**/.env.sample", "**/.env.template"]
+# Writing here can switch the guard off or make code run later.
+protected = [".claude/**", ".git/**", ".github/workflows/**", "**/.husky/**"]
+disposable = [
+  "**/node_modules", "**/node_modules/**", "**/__pycache__", "**/__pycache__/**",
+  "**/.pytest_cache", "**/.mypy_cache", "**/.ruff_cache", "dist", "dist/**", "build", "build/**", "coverage",
+]
+scratch = ["/tmp/**", "/private/tmp/**", "/dev/null", "/dev/stdout", "/dev/stderr"]
+
+[environment]
+risky = ["PATH", "IFS", "LD_*", "DYLD_*", "GIT_*", "BASH_ENV", "ENV", "PAGER", "EDITOR", "NODE_OPTIONS",
+         "PYTHONPATH", "PYTHONSTARTUP"]
+
+[web]
+allow_hosts = ["docs.python.org", "developer.mozilla.org", "code.claude.com", "docs.github.com"]
+deny_hosts = ["169.254.169.254", "metadata.google.internal"]
+
+# Arguments that are text, not file names. Without this, a commit message that
+# mentions a secret file would be blocked.
+[text]
+commands = ["echo", "printf"]
+pattern_first = ["grep", "rg"]
+
+[text.flags]
+git = ["-m", "--message", "--grep"]
+find = ["-name", "-iname", "-path"]
+pytest = ["-k"]
