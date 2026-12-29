@@ -1,0 +1,23 @@
+name: The guard gave a wrong answer
+description: It allowed something unsafe, or got in the way of something safe
+labels: [wrong answer]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Replace real secrets, names and paths with made-up ones.
+  - type: textarea
+    id: call
+    attributes: { label: The command or tool call, render: text }
+    validations: { required: true }
+  - type: dropdown
+    id: said
+    attributes: { label: What the guard answered, options: [Allow, Ask, Deny] }
+    validations: { required: true }
+  - type: dropdown
+    id: should
+    attributes: { label: What it should answer, options: [Allow, Ask, Deny] }
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes: { label: Why }
+    validations: { required: true }
