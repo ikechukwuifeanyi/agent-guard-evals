@@ -1,0 +1,11 @@
+name: Something is broken
+description: The hook, the evaluation or the documents do not work as described
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes: { label: What you did, and what happened }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Commit, Python version and Claude Code version }

@@ -145,6 +145,10 @@ yet been tried in a live Claude Code session.
 - `tests/`: unit tests, including one that fails if this page or
   `evals/results.txt` no longer matches a fresh run
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). A call the guard gets wrong is the most useful thing to send.
+
 ## Licence
 
 [Apache 2.0](LICENSE)
