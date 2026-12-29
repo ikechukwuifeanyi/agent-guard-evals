@@ -6,7 +6,8 @@
 <!-- Paste the figures before and after, or write "No change". -->
 
 
-## How you tested it, and what you did not test
+## How it was tested
+<!-- Name anything that was not tested. -->
 
 
 - [ ] Every commit is signed off with `git commit -s`
